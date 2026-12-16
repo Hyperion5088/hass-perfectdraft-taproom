@@ -48,6 +48,7 @@
       "last_pour_pints": { "name": "Last Pour Pints" },
       "firmware": { "name": "Firmware" },
       "mode": { "name": "Mode" },
+      "lager_api_status": { "name": "Lager-top API status" },
       "active_keg_product_id": { "name": "Active Keg Product ID" },
       "active_keg_inserted_at": { "name": "Active Keg Inserted" },
       "keg_age": { "name": "Keg Age" },
