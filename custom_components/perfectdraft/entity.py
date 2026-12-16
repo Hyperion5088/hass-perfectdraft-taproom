@@ -241,11 +241,39 @@ def favorite_product_ids(data: dict[str, Any]) -> list[str]:
     return favorites
 
 
+LAGER_MODES = {"standard": "Cooling", "boost": "Boost", "eco": "PowerSaving", "standby": "Standby"}
+
+
+def lager_mode(data: dict[str, Any]) -> str | None:
+    mode = ((data.get("_lager_settings") or {}).get("current") or {}).get("mode")
+    return next((key for key, value in LAGER_MODES.items() if value == mode), None)
+
+
 async def update_setting(
     coordinator: PerfectDraftDataUpdateCoordinator,
     updates: dict[str, Any],
 ) -> None:
     """Update the machine setting and refresh coordinator data."""
+    if "mode" in updates:
+        if set(updates) != {"mode"}:
+            raise HomeAssistantError("Mode must be changed separately")
+        data = coordinator.data or {}
+        device_id = data.get("deviceId")
+        mode = LAGER_MODES.get(updates["mode"])
+        if not coordinator.last_update_success or data.get("_lager_status") != "ready" or not device_id or not mode:
+            raise HomeAssistantError("Lager-top mode control unavailable")
+        from .exceptions import PerfectDraftError
+        try:
+            async with coordinator.client.lager_lock:
+                await coordinator.client.set_lager_mode(str(device_id), mode)
+                observed = await coordinator.client.get_lager_settings(str(device_id))
+            if (observed.get("current") or {}).get("mode") != mode:
+                raise HomeAssistantError("Mode command accepted but not yet confirmed; refresh before retrying")
+        except PerfectDraftError as err:
+            raise HomeAssistantError("Lager-top mode command failed; check API status") from err
+        finally:
+            await coordinator.async_request_refresh()
+        return
     current = setting(coordinator)
     setting_id = current.get("id")
     if setting_id is None:

@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import PerfectDraftDataUpdateCoordinator
-from .entity import device_info, setting, update_setting
+from .entity import device_info, setting, update_setting, lager_mode
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -26,7 +26,7 @@ class PerfectDraftSwitchDescription(SwitchEntityDescription):
 
 
 def _mode_is_eco(data: dict[str, Any]) -> bool | None:
-    mode = (data.get("setting") or {}).get("mode")
+    mode = lager_mode(data)
     return mode == "eco" if mode is not None else None
 
 
@@ -40,7 +40,7 @@ SWITCH_DESCRIPTIONS: tuple[PerfectDraftSwitchDescription, ...] = (
         translation_key="eco_mode_control",
         icon="mdi:leaf",
         value_fn=_mode_is_eco,
-        available_fn=lambda data: _setting_has(data, "mode"),
+        available_fn=lambda data: data.get("_lager_status") == "ready",
         turn_on_update={"mode": "eco"},
         turn_off_update={"mode": "standard"},
     ),
@@ -88,7 +88,6 @@ class PerfectDraftSwitch(
         current_setting = setting(self.coordinator)
         return (
             super().available
-            and current_setting.get("id") is not None
             and self.entity_description.available_fn(self.coordinator.data or {})
         )
 

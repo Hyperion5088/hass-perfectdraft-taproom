@@ -13,7 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, MODE_OPTIONS, VOLUME_THRESHOLD_OPTIONS
 from .coordinator import PerfectDraftDataUpdateCoordinator
-from .entity import device_info, setting, update_setting
+from .entity import device_info, setting, update_setting, lager_mode
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -26,12 +26,11 @@ class PerfectDraftSelectDescription(SelectEntityDescription):
 
 
 def _mode(data: dict[str, Any]) -> str | None:
-    val = (data.get("setting") or {}).get("mode")
-    return str(val) if val is not None else None
+    return lager_mode(data)
 
 
 def _mode_options(data: dict[str, Any]) -> list[str]:
-    return MODE_OPTIONS
+    return ["standard", "boost", "eco", "standby"]
 
 
 def _mode_update(option: str) -> dict[str, Any]:
@@ -116,6 +115,8 @@ class PerfectDraftSelect(
 
     @property
     def available(self) -> bool:
+        if self.entity_description.key == "mode_control":
+            return super().available and (self.coordinator.data or {}).get("_lager_status") == "ready"
         return super().available and setting(self.coordinator).get("id") is not None
 
     @property

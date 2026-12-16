@@ -97,6 +97,25 @@ class PerfectDraftDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except (PerfectDraftApiError, PerfectDraftConnectionError) as err:
             raise UpdateFailed(str(err)) from err
 
+        # Optional modern API: failure must not break legacy monitoring.
+        details["_lager_status"] = "missing_device_id"
+        device_id = details.get("deviceId")
+        if device_id:
+            try:
+                async with self.client.lager_lock:
+                    modern = await self.client.get_lager_settings(str(device_id))
+                current = modern.get("current")
+                if isinstance(current, dict) and current.get("mode") in {"Cooling", "Boost", "PowerSaving", "Standby"}:
+                    details["_lager_settings"] = modern
+                    details["_lager_status"] = "ready"
+                else:
+                    details["_lager_status"] = "unexpected_response"
+            except PerfectDraftApiError as err:
+                details["_lager_status"] = f"http_{err.status}"
+            except AuthenticationError:
+                details["_lager_status"] = "authentication_failed"
+            except PerfectDraftConnectionError:
+                details["_lager_status"] = "connection_failed"
         details["_machine_id"] = machine_id
         details["_active_keg"] = active_keg.get("kegActive") or {}
         details["_profile"] = profile

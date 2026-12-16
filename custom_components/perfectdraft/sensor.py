@@ -27,6 +27,7 @@ from .entity import (
     catalogue_value,
     device_info,
     favorite_product_ids,
+    lager_mode,
 )
 
 KEG_TOTAL_VOLUME = 6.0  # litres
@@ -123,11 +124,13 @@ def _get_catalogue_job_status(data: dict) -> str:
 
 
 def _get_temperature(data: dict) -> float | None:
+    if _get_details(data).get("connectedState") is False:
+        return None
     val = _get_details(data).get("displayedBeerTemperatureInCelsius")
     if val is not None and val != 0:
         return round(float(val), 1)
     val = _get_details(data).get("temperature")
-    return round(float(val), 1) if val is not None else None
+    return round(float(val), 1) if val is not None and float(val) != -128 else None
 
 
 def _get_volume_remaining(data: dict) -> float | None:
@@ -182,7 +185,7 @@ def _get_firmware(data: dict) -> str | None:
 
 
 def _get_mode(data: dict) -> str | None:
-    return _get_setting(data).get("mode")
+    return lager_mode(data)
 
 
 def _get_keg_volume(data: dict) -> float | None:
@@ -252,6 +255,11 @@ def _get_last_pour_duration(data: dict) -> int | None:
 
 
 SENSOR_DESCRIPTIONS: tuple[PerfectDraftSensorDescription, ...] = (
+    PerfectDraftSensorDescription(
+        key="lager_api_status", translation_key="lager_api_status",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.get("_lager_status"),
+    ),
     PerfectDraftSensorDescription(
         key="temperature",
         translation_key="temperature",

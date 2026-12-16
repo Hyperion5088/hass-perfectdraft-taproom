@@ -1,6 +1,9 @@
 """Async API client for the PerfectDraft cloud service."""
 from __future__ import annotations
 
+import asyncio
+from uuid import uuid4
+from urllib.parse import quote
 from datetime import UTC, datetime
 import json
 import logging
@@ -67,6 +70,8 @@ class PerfectDraftApiClient:
 
     def __init__(self, session: aiohttp.ClientSession) -> None:
         self._session = session
+        self.lager_lock = asyncio.Lock()
+        self._lager_installation = str(uuid4())
         self._base = API_BASE_URL
         self._access_token: str | None = None
         self._id_token: str | None = None
@@ -238,6 +243,42 @@ class PerfectDraftApiClient:
                 return await resp.json()
         except aiohttp.ClientError as exc:
             raise PerfectDraftConnectionError(str(exc)) from exc
+
+    async def _lager_request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
+        """Use the existing access token; never log headers or response bodies."""
+        for attempt in range(2):
+            headers = {
+                "Authorization": f"Bearer {self._access_token or ''}",
+                "Accept": "application/json",
+                "x-app-device-id": self._lager_installation,
+                "x-app-installation-id": self._lager_installation,
+                "x-correlation-id": str(uuid4()),
+            }
+            try:
+                async with self._session.request(method, self._base + path, headers=headers, timeout=aiohttp.ClientTimeout(total=20), **kwargs) as response:
+                    if response.status == 401 and attempt == 0:
+                        pass
+                    elif response.status >= 400:
+                        raise PerfectDraftApiError(response.status, "Lager-top request rejected")
+                    elif method == "PUT":
+                        return {}
+                    else:
+                        result = await response.json()
+                        if not isinstance(result, dict):
+                            raise PerfectDraftApiError(502, "Unexpected Lager-top response")
+                        return result
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
+                raise PerfectDraftConnectionError("Lager-top connection or response error") from exc
+            await self.refresh_access_token()
+        raise PerfectDraftApiError(401, "Lager-top authentication rejected")
+
+    async def get_lager_settings(self, device_id: str) -> dict[str, Any]:
+        return await self._lager_request("GET", f"/lager-top/machine/{quote(device_id, safe='')}/settings")
+
+    async def set_lager_mode(self, device_id: str, mode: str) -> None:
+        if mode not in {"Cooling", "Boost", "PowerSaving", "Standby"}:
+            raise ValueError("Unsupported Lager-top mode")
+        await self._lager_request("PUT", f"/lager-top/machine/{quote(device_id, safe='')}/mode", json={"mode": mode})
 
     async def get_user_profile(self) -> dict[str, Any]:
         """GET /api/me — returns user profile including machine IDs."""
