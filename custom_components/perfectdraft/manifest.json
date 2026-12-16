@@ -1,10 +1,10 @@
 {
   "domain": "perfectdraft",
   "name": "PerfectDraft Taproom",
-  "version": "0.6.4",
-  "documentation": "https://github.com/Hyperion5088/hass-perfectdraft-taproom",
-  "issue_tracker": "https://github.com/Hyperion5088/hass-perfectdraft-taproom/issues",
-  "codeowners": ["@Hyperion5088"],
+  "version": "0.6.6",
+  "documentation": "https://github.com/Jonesnetwork/hass-perfectdraft-taproom",
+  "issue_tracker": "https://github.com/Jonesnetwork/hass-perfectdraft-taproom/issues",
+  "codeowners": ["@Jonesnetwork", "@Hyperion5088"],
   "config_flow": true,
   "iot_class": "cloud_polling",
   "requirements": []
