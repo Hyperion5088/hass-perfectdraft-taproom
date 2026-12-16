@@ -78,8 +78,8 @@ class PerfectDraftConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
             try:
                 await client.authenticate(self._email, self._password, recaptcha_token)
-            except AuthenticationError:
-                _LOGGER.error("Authentication failed")
+            except AuthenticationError as err:
+                _LOGGER.error("Authentication failed: %s", err.display_reason)
                 errors["base"] = "invalid_auth"
             except PerfectDraftConnectionError:
                 _LOGGER.error("Connection failed during authentication")
